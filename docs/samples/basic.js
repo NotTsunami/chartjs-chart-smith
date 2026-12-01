@@ -9,15 +9,5 @@ export default {
         {real: 1, imag: -1}
       ]
     }]
-  },
-  options: {
-    elements: {
-      point: {
-        pointStyle: 'cross',
-        radius: 10,
-        hoverRadius: 10,
-        borderColor: 'black'
-      }
-    }
   }
 };

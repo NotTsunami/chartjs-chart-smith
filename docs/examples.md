@@ -6,7 +6,7 @@ import basic from './samples/basic.js';
 
 ## General
 
-Points given as `{real, imag}` values, drawn with crosses and joined by a line.
+Points given as `{real, imag}` values, joined by a line.
 
 <SmithChart :config="basic" />
 
