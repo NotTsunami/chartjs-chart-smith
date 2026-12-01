@@ -50,9 +50,10 @@
     "docs": "vitepress build docs",
     "docs:dev": "vitepress dev docs",
     "docs:preview": "vitepress preview docs",
-    "format": "eslint \"src/**/*.ts\" \"test/**/*.{js,ts}\" \"docs/**/*.{js,vue}\" \"**/*.md\" \"samples/**/*.html\" \"*.js\" --fix",
+    "format": "npm run lint -- --fix",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.{js,ts}\" \"docs/**/*.{js,vue}\" \"**/*.md\" \"samples/**/*.html\" \"*.js\"",
     "test": "vitest run --coverage --browser.headless",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "test-types": "npm run build && tsc -p test/types"
   },
   "devDependencies": {
