@@ -1,5 +1,5 @@
-// Loads measured at a single frequency, labeled in ohms for a 50 Ω line rather than
-// in normalized values.
+// Loads measured at a single frequency, on a sparser grid labeled in ohms for a 50 Ω line
+// rather than in normalized values.
 const Z0 = 50; // Ω
 
 export default {
@@ -31,6 +31,8 @@ export default {
             style: 'italic'
           },
           padding: 8,
+          rValues: [0, 0.2, 0.5, 1, 2, 5],
+          xValues: [0.2, 0.5, 1, 2, 5],
           rCallback: (tick) => `${Math.round(tick * Z0)}`,
           xCallback: (tick) => `${tick < 0 ? '-' : ''}j${Math.round(Math.abs(tick * Z0))}`
         }
