@@ -20,14 +20,26 @@ const chart = new Chart(document.createElement('canvas'), {
       segment: {
         borderColor: (ctx) => (ctx.p0DataIndex === 0 ? 'blue' : undefined)
       }
+    }, {
+      label: 'S11',
+      dataType: 'reflection',
+      data: [[0.2, 0.4], [0.1, -0.3]]
     }]
   },
   options: {
     scales: {
       r: {
-        grid: {display: false, color: 'black'},
+        grid: {
+          display: true,
+          type: 'both',
+          color: 'black',
+          admittanceColor: 'rgba(0, 0, 255, 0.3)',
+          admittanceLineWidth: (ctx) => (ctx.scale.width > 300 ? 1 : 0.5)
+        },
         ticks: {
           font: {size: 10},
+          rValues: [0, 0.5, 1, 2, 5],
+          xValues: [0.5, 1, 2, 5],
           rCallback: (tick) => `${tick}`,
           xCallback(tick, index) {
             return this.minDimension > 100 ? `${tick}j` : String(index);
@@ -40,9 +52,27 @@ const chart = new Chart(document.createElement('canvas'), {
 
 const scale = chart.scales.r as SmithScale;
 const position: {x: number; y: number} = scale.getPointPosition(1, 1);
+const reflectionPosition: {x: number; y: number} = scale.getReflectionPosition(0.2, 0.4);
 const dataset: ChartDataset<'smith'> = {data: [{real: 0, imag: 0}], rAxisID: 'r'};
-export {position, dataset};
+export {position, reflectionPosition, dataset};
 
 // @ts-expect-error a smith point needs both parts
 const bad: ChartDataset<'smith'> = {data: [{real: 1}]};
 export {bad};
+
+// @ts-expect-error the data is impedances or reflection coefficients
+const badType: ChartDataset<'smith'> = {dataType: 'admittance', data: []};
+export {badType};
+
+export const badGrid = new Chart(document.createElement('canvas'), {
+  type: 'smith',
+  data: {datasets: []},
+  options: {
+    scales: {
+      r: {
+        // @ts-expect-error the grid is of impedance, admittance or both
+        grid: {type: 'z'}
+      }
+    }
+  }
+});

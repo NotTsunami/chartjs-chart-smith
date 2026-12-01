@@ -16,6 +16,26 @@ function smithChart(options = {}, canvas = {width: 400, height: 400}) {
   }, {canvas});
 }
 
+// Draws the scale and records each stroke, with its style, and each arc.
+function recordDraw(chart) {
+  const scale = chart.scales.r;
+  const ctx = chart.ctx;
+  const strokes = [];
+  const arcs = [];
+  vi.spyOn(ctx, 'stroke').mockImplementation(function() {
+    strokes.push({color: this.strokeStyle, lineWidth: this.lineWidth});
+  });
+  vi.spyOn(ctx, 'arc').mockImplementation((x, y, r, s, e, cc) => {
+    arcs.push({x, y, r, s, e, cc});
+  });
+  scale.draw(chart.chartArea);
+  vi.restoreAllMocks();
+  return {strokes, arcs};
+}
+
+// The point at half a turn around the center of the scale.
+const turned = (scale, point) => ({x: 2 * scale.xCenter - point.x, y: 2 * scale.yCenter - point.y});
+
 describe('Smith Scale', () => {
   it('should be registered', () => {
     expect(Chart.registry.getScale('smith')).toBe(SmithScale);
@@ -165,6 +185,137 @@ describe('Smith Scale', () => {
     // the r and x labels, but not the x === 0 one
     expect(fillStyles.length).toBe(scale.rLabels.length + scale.xLabels.length - 1);
     expect(fillStyles.every(([color, font]) => color === '#0000ff' && font.includes('20px'))).toBe(true);
+  });
+
+  it('should draw the default grid values', () => {
+    const scale = smithChart().scales.r;
+
+    expect(scale.rTicks).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 1.8, 2, 3, 4, 5, 10, 20, 50]);
+    expect(scale.xTicks).toEqual([
+      -50, -20, -10, -5, -4, -3, -2, -1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1, 2, 3, 4, 5, 10, 20, 50
+    ]);
+  });
+
+  it('should draw the grid values given', () => {
+    const scale = smithChart({scales: {r: {ticks: {rValues: [0, 0.5, 1, 2], xValues: [1, 0.5, 2]}}}}).scales.r;
+
+    expect(scale.rTicks).toEqual([0, 0.5, 1, 2]);
+    // each reactance on both sides of the real axis
+    expect(scale.xTicks).toEqual([-2, -1, -0.5, 0, 0.5, 1, 2]);
+    expect(scale.rLabels).toEqual(['0', '0.5', '1', '2']);
+    expect(scale.xLabels).toEqual(['-j2', '-j1', '-j0.5', 'j0', 'j0.5', 'j1', 'j2']);
+    // the r circles and the x arcs, but no arc for x === 0
+    expect(scale.arcs.length).toBe(4 + 6);
+  });
+
+  it('should ignore the grid values that cannot be drawn', () => {
+    const scale = smithChart({scales: {r: {ticks: {rValues: [-1, NaN, Infinity, 1, 1], xValues: [0, -0.5, 0.5, NaN]}}}}).scales.r;
+
+    expect(scale.rTicks).toEqual([1]);
+    expect(scale.xTicks).toEqual([-0.5, 0, 0.5]);
+  });
+
+  it('should draw the outer circle when it is not one of the grid circles', () => {
+    const chart = smithChart({scales: {r: {ticks: {rValues: [1, 2]}}}});
+    const scale = chart.scales.r;
+    const {arcs} = recordDraw(chart);
+    const outer = arcs.filter((arc) => arc.x === scale.xCenter && arc.y === scale.yCenter && arc.r === scale.minDimension / 2);
+
+    expect(outer.length).toBe(1);
+  });
+
+  it('should place the admittance grid at half a turn of the impedance grid', () => {
+    const scale = smithChart({scales: {r: {grid: {type: 'both'}}}}).scales.r;
+
+    expect(scale.admittanceArcs.length).toBe(scale.arcs.length);
+    scale.arcs.forEach((arc, i) => {
+      const admittanceArc = scale.admittanceArcs[i];
+      const center = turned(scale, arc);
+      expect(admittanceArc.x).toBeCloseTo(center.x, 9);
+      expect(admittanceArc.y).toBeCloseTo(center.y, 9);
+      expect(admittanceArc.r).toBe(arc.r);
+      expect(admittanceArc.s).toBeCloseTo(arc.s + Math.PI, 9);
+      expect(admittanceArc.e).toBeCloseTo(arc.e + Math.PI, 9);
+      expect(admittanceArc.cc).toBe(arc.cc);
+    });
+  });
+
+  it('should draw only the admittance grid, in its own style', () => {
+    const chart = smithChart({
+      scales: {r: {grid: {type: 'admittance', color: 'rgb(255, 0, 0)', admittanceColor: 'rgb(0, 128, 0)', admittanceLineWidth: 2}}}
+    });
+    const scale = chart.scales.r;
+    const {strokes, arcs} = recordDraw(chart);
+
+    expect(arcs).toEqual(scale.admittanceArcs);
+    // the admittance arcs and the real axis
+    expect(strokes.length).toBe(scale.admittanceArcs.length + 1);
+    expect(strokes.every(({color, lineWidth}) => color === '#008000' && lineWidth === 2)).toBe(true);
+  });
+
+  it('should draw the admittance grid in the style of the impedance grid by default', () => {
+    const chart = smithChart({scales: {r: {grid: {type: 'admittance', color: 'rgb(255, 0, 0)', lineWidth: 3}}}});
+    const {strokes} = recordDraw(chart);
+
+    expect(strokes.every(({color, lineWidth}) => color === '#ff0000' && lineWidth === 3)).toBe(true);
+  });
+
+  it('should draw both grids, the impedance grid on top', () => {
+    const chart = smithChart({
+      scales: {r: {grid: {type: 'both', color: 'rgb(255, 0, 0)', lineWidth: 1, admittanceColor: 'rgb(0, 128, 0)', admittanceLineWidth: 2}}}
+    });
+    const scale = chart.scales.r;
+    const {strokes, arcs} = recordDraw(chart);
+    const count = scale.arcs.length;
+
+    expect(arcs).toEqual([...scale.admittanceArcs, ...scale.arcs]);
+    // the admittance arcs, the impedance arcs, and the real axis in the style of the impedance grid
+    expect(strokes.length).toBe(2 * count + 1);
+    expect(strokes.slice(0, count).every(({color, lineWidth}) => color === '#008000' && lineWidth === 2)).toBe(true);
+    expect(strokes.slice(count).every(({color, lineWidth}) => color === '#ff0000' && lineWidth === 1)).toBe(true);
+  });
+
+  it('should label the admittance grid when it is the only one', () => {
+    const impedance = smithChart().scales.r;
+    const admittance = smithChart({scales: {r: {grid: {type: 'admittance'}}}}).scales.r;
+    const both = smithChart({scales: {r: {grid: {type: 'both'}}}}).scales.r;
+
+    // The turned labels need as much room, on the opposite sides.
+    expect(admittance.minDimension).toBeCloseTo(impedance.minDimension, 9);
+    impedance.rLabelPoints.forEach((pt, i) => {
+      const expected = turned(impedance, pt);
+      expect(admittance.rLabelPoints[i].x).toBeCloseTo(expected.x, 9);
+      expect(admittance.rLabelPoints[i].y).toBeCloseTo(expected.y, 9);
+    });
+    impedance.xLabelPoints.forEach((pt, i) => {
+      if (pt) {
+        const expected = turned(impedance, pt);
+        expect(admittance.xLabelPoints[i].x).toBeCloseTo(expected.x, 9);
+        expect(admittance.xLabelPoints[i].y).toBeCloseTo(expected.y, 9);
+      } else {
+        expect(admittance.xLabelPoints[i]).toBe(null);
+      }
+    });
+    // With both grids, the labels stay on the impedance grid.
+    expect(both.rLabelPoints).toEqual(impedance.rLabelPoints);
+    expect(both.xLabelPoints).toEqual(impedance.xLabelPoints);
+  });
+
+  it('should place reflection coefficients on the chart', () => {
+    const scale = smithChart().scales.r;
+    scale.xCenter = 200;
+    scale.yCenter = 200;
+    scale.minDimension = 200;
+
+    expect(scale.getReflectionPosition(0, 0)).toEqual({x: 200, y: 200});
+    expect(scale.getReflectionPosition(1, 0)).toEqual({x: 300, y: 200});
+    expect(scale.getReflectionPosition(0, 0.5)).toEqual({x: 200, y: 150});
+    expect(scale.getReflectionPosition(-0.5, -0.5)).toEqual({x: 150, y: 250});
+    // An impedance and its reflection coefficient, (z - 1) / (z + 1), are at the same position.
+    const fromImpedance = scale.getPointPosition(2, -1);
+    const fromReflection = scale.getReflectionPosition(0.4, -0.2);
+    expect(fromImpedance.x).toBeCloseTo(fromReflection.x, 9);
+    expect(fromImpedance.y).toBeCloseTo(fromReflection.y, 9);
   });
 
   it('should only draw the outer circle when the grid is hidden', () => {

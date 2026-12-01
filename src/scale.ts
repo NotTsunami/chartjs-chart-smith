@@ -6,8 +6,11 @@ import type {SmithScaleArc, SmithPixelPosition as Point, SmithScaleOptions} from
 // for the scale's context, so the scale reads them as plain values.
 interface ResolvedGrid {
   display: boolean;
+  type: 'impedance' | 'admittance' | 'both';
   color: string;
   lineWidth: number;
+  admittanceColor?: string;
+  admittanceLineWidth?: number;
 }
 
 interface ResolvedTicks {
@@ -15,10 +18,22 @@ interface ResolvedTicks {
   color: string;
   font: Partial<FontSpec>;
   padding: number;
+  rValues: number[];
+  xValues: number[];
 }
 
-const R_TICKS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
-const X_TICKS = [-50.0, -20.0, -10.0, -5.0, -4.0, -3.0, -2.0, -1.0, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
+const R_VALUES = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
+const X_VALUES = [0.2, 0.4, 0.6, 0.8, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
+
+// The distinct values of a list, in increasing order.
+const sortedValues = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+
+// A grid arc or label of the admittance grid: the one of the impedance grid
+// turned by half a turn around the center, as y = 1 / z turns Γ into -Γ.
+const turn = (point: Point, xCenter: number, yCenter: number): Point => ({
+  x: 2 * xCenter - point.x,
+  y: 2 * yCenter - point.y
+});
 
 /**
  * The scale of a Smith chart: the constant resistance circles (real part) and
@@ -30,11 +45,16 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
   static defaults = {
     display: true,
     position: 'chartArea',
+    grid: {
+      type: 'impedance'
+    },
     ticks: {
       // The label callbacks are functions, not scriptable options. Declared here
       // rather than in `descriptors`, which Chart.js looks up by scale id, not type.
       _scriptable: (name: string) => name !== 'rCallback' && name !== 'xCallback' && name !== 'callback' && name !== 'backdropPadding',
       padding: 5,
+      rValues: R_VALUES,
+      xValues: X_VALUES,
       rCallback: (tick: number) => tick.toString(),
       // The reactances in the notation of electrical engineering: j0.5, -j0.5.
       xCallback: (tick: number) => (tick < 0 ? '-j' : 'j') + Math.abs(tick).toString()
@@ -51,6 +71,7 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
   declare rLabels: string[];
   declare xLabels: string[];
   declare arcs: SmithScaleArc[];
+  declare admittanceArcs: SmithScaleArc[];
   declare rLabelPoints: Point[];
   declare xLabelPoints: (Point | null)[];
 
@@ -70,8 +91,12 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
   override determineDataLimits(): void {}
 
   override buildTicks(): Tick[] {
-    this.rTicks = R_TICKS.slice();
-    this.xTicks = X_TICKS.slice();
+    const {rValues, xValues} = this.options.ticks as unknown as ResolvedTicks;
+
+    // Resistances from 0, and reactances drawn on both sides of the real axis.
+    this.rTicks = sortedValues(Array.from(rValues).filter((r) => isFinite(r) && r >= 0));
+    const xs = sortedValues(Array.from(xValues).filter((x) => isFinite(x) && x !== 0).map(Math.abs));
+    this.xTicks = [...xs.map((x) => -x).reverse(), 0, ...xs];
 
     // The core scale handles no ticks: they are drawn by this scale.
     return [];
@@ -88,6 +113,8 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
 
   override fit(): void {
     const tickOpts = this.options.ticks as unknown as ResolvedTicks;
+    // The labels follow the impedance grid, or the admittance grid when it is the only one.
+    const admittanceLabels = (this.options.grid as unknown as ResolvedGrid).type === 'admittance';
     this.xCenter = (this.left + this.right) / 2;
     this.yCenter = (this.top + this.bottom) / 2;
 
@@ -105,7 +132,8 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
       this.xTicks.forEach((xTick, index) => {
         if (xTick !== 0) {
           const halfDimension = this.minDimension / 2;
-          const labelStart = this.getPointPosition(0, xTick);
+          const impedanceStart = this.getPointPosition(0, xTick);
+          const labelStart = admittanceLabels ? turn(impedanceStart, this.xCenter, this.yCenter) : impedanceStart;
           const cosPhi = (labelStart.x - this.xCenter) / halfDimension;
           const sinPhi = (labelStart.y - this.yCenter) / halfDimension;
           const labelWidth = xLabelLengths[index] + tickOpts.padding;
@@ -198,6 +226,19 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
         this.xLabelPoints.push(null);
       }
     });
+
+    // The admittance grid: the impedance grid turned by half a turn around the center.
+    this.admittanceArcs = this.arcs.map((arc) => ({
+      ...arc,
+      ...turn(arc, this.xCenter, this.yCenter),
+      s: arc.s + Math.PI,
+      e: arc.e + Math.PI
+    }));
+
+    if (admittanceLabels) {
+      this.rLabelPoints = this.rLabelPoints.map((pt) => turn(pt, this.xCenter, this.yCenter));
+      this.xLabelPoints = this.xLabelPoints.map((pt) => pt && turn(pt, this.xCenter, this.yCenter));
+    }
   }
 
   override draw(): void {
@@ -214,23 +255,42 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     ctx.lineWidth = grid.lineWidth;
 
     if (grid.display) {
-      // Draw horizontal line for x === 0
+      // The admittance grid under the impedance grid, each in its own style.
+      const grids = [];
+      if (grid.type !== 'impedance') {
+        grids.push({
+          arcs: this.admittanceArcs,
+          color: grid.admittanceColor ?? grid.color,
+          lineWidth: grid.admittanceLineWidth ?? grid.lineWidth
+        });
+      }
+      if (grid.type !== 'admittance') {
+        grids.push({arcs: this.arcs, color: grid.color, lineWidth: grid.lineWidth});
+      }
+
+      grids.forEach(({arcs, color, lineWidth}) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        arcs.forEach((arc) => {
+          ctx.beginPath();
+          ctx.arc(arc.x, arc.y, arc.r, arc.s, arc.e, arc.cc);
+          ctx.stroke();
+        });
+      });
+
+      // The real axis, where the reactances and the susceptances are 0, in the style of the
+      // grid on top.
       ctx.beginPath();
       ctx.moveTo(this.xCenter - (this.minDimension / 2), this.yCenter);
       ctx.lineTo(this.xCenter + (this.minDimension / 2), this.yCenter);
       ctx.stroke();
 
-      // Draw each of the arcs
-      this.arcs.forEach((arc) => {
-        ctx.beginPath();
-        ctx.arc(arc.x, arc.y, arc.r, arc.s, arc.e, arc.cc);
-        ctx.stroke();
-      });
+      // The outer circle, when it is not one of the grid circles.
+      if (!this.rTicks.includes(0)) {
+        this.drawOuterCircle();
+      }
     } else {
-      // Simply draw a border line
-      ctx.beginPath();
-      ctx.arc(this.xCenter, this.yCenter, this.minDimension / 2, 0, 2 * Math.PI, false);
-      ctx.stroke();
+      this.drawOuterCircle();
     }
 
     if (tickOpts.display) {
@@ -276,15 +336,35 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     ctx.restore();
   }
 
+  private drawOuterCircle(): void {
+    const {ctx} = this;
+    ctx.beginPath();
+    ctx.arc(this.xCenter, this.yCenter, this.minDimension / 2, 0, 2 * Math.PI, false);
+    ctx.stroke();
+  }
+
   /**
-   * Pixel position of the complex value `real + imag * i`.
+   * Pixel position of the reflection coefficient `real + imag * i`: the center of the
+   * chart for 0, its edge for a magnitude of 1.
+   */
+  getReflectionPosition(real: number, imag: number): Point {
+    const radius = this.minDimension / 2;
+
+    // Positive imaginary parts are in the upper half: canvas y goes down.
+    return {
+      x: this.xCenter + (real * radius),
+      y: this.yCenter - (imag * radius)
+    };
+  }
+
+  /**
+   * Pixel position of the normalized impedance `real + imag * i`.
    */
   getPointPosition(real: number, imag: number): Point {
     // The point is the reflection coefficient Γ = (z - 1) / (z + 1) of z = real + imag * i,
     // on the unit circle scaled to the chart. Computed directly rather than as the
     // intersection of the resistance and reactance circles, which loses all precision
     // when the reactance circle gets huge, near the real axis.
-    const radius = this.minDimension / 2;
     let gammaReal: number;
     let gammaImag: number;
 
@@ -298,10 +378,6 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
       gammaImag = (2 * imag) / denominator;
     }
 
-    // Positive reactances are in the upper half: canvas y goes down.
-    return {
-      x: this.xCenter + (gammaReal * radius),
-      y: this.yCenter - (gammaImag * radius)
-    };
+    return this.getReflectionPosition(gammaReal, gammaImag);
   }
 }

@@ -26,6 +26,8 @@ In a page without a bundler, include `chartjs-chart-smith.umd.min.js` after Char
 
 The smith chart can graph multiple datasets at once. The data for each dataset is in the form of complex numbers, given as `{real, imag}` objects or `[real, imag]` arrays. As in other Chart.js charts, the values of a dataset use one form: Chart.js reads a dataset by the form of its first value.
 
+The values are normalized impedances, z = Z / Z0, where Z0 is the impedance of the line, such as 50 Ω: `{real: 1, imag: 0}` is the center of the chart.
+
 ```js
 const smithChartData = {
   datasets: [{
@@ -40,6 +42,20 @@ const smithChartData = {
   }, {
     label: 'Dataset 2',
     data: [[0.5, -1], [1, -1]]
+  }]
+};
+```
+
+#### Reflection Coefficients
+
+Network analyzers and Touchstone files (`.s1p`, `.s2p`) give reflection coefficients Γ, such as S11, rather than impedances. With `dataType: 'reflection'`, the values of a dataset are reflection coefficients, drawn where they are on the chart: 0 at its center, and 1, the open circuit, at the right end of the real axis. The tooltip shows them as given. Datasets of both types can share a chart.
+
+```js
+const s11Data = {
+  datasets: [{
+    label: 'S11',
+    dataType: 'reflection',
+    data: [[0.2, 0.4], [0.1, -0.3], [-0.2, -0.5]]
   }]
 };
 ```
@@ -59,11 +75,18 @@ const chart = new Chart(ctx, {
           // setting false will only draw the outer circle
           display: true,
 
+          // the grid drawn: 'impedance', 'admittance' or 'both'
+          type: 'impedance',
+
           // the color of the grid lines
           color: 'rgba(0, 0, 0, 0.1)',
 
           // thickness of grid lines
-          lineWidth: 1
+          lineWidth: 1,
+
+          // the color and thickness of the lines of the admittance grid. Default: color and lineWidth
+          admittanceColor: 'rgba(0, 0, 255, 0.2)',
+          admittanceLineWidth: 1
         },
         ticks: {
           // setting false will hide the labels
@@ -82,6 +105,12 @@ const chart = new Chart(ctx, {
           // Distance in pixels between the reactance labels and the outer circle
           padding: 5,
 
+          // The resistances of the grid circles
+          rValues: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 1.8, 2, 3, 4, 5, 10, 20, 50],
+
+          // The reactances of the grid arcs, each drawn on both sides of the real axis
+          xValues: [0.2, 0.4, 0.6, 0.8, 1, 2, 3, 4, 5, 10, 20, 50],
+
           // Function used to convert the resistance (real) ticks to strings. Default: 0.5
           rCallback: function(tick, index, ticks) {},
 
@@ -94,12 +123,38 @@ const chart = new Chart(ctx, {
 });
 ```
 
+#### Grid
+
+The grid circles and arcs are the values of `ticks.rValues` and `ticks.xValues`, which give fewer or more of them than the default. A reactance is drawn on both sides of the real axis, as a positive and a negative one, and the outer circle is always drawn. The values are also those of the labels.
+
+With `grid.type: 'admittance'`, the grid is the one of constant conductance and susceptance instead: the impedance grid turned by half a turn, as an admittance y = 1 / z is at -Γ. Its circles and arcs, and its labels, are the same values, read as conductances and susceptances. With `grid.type: 'both'`, as used to design matching networks, both grids are drawn, the impedance grid on top and labeled: `grid.admittanceColor` and `grid.admittanceLineWidth` tell them apart. The grid only changes what can be read from the chart: the values are placed the same way.
+
+```js
+const options = {
+  scales: {
+    r: {
+      grid: {
+        type: 'both',
+        admittanceColor: 'rgba(0, 0, 255, 0.2)'
+      },
+      ticks: {
+        rValues: [0, 0.2, 0.5, 1, 2, 5],
+        xValues: [0.2, 0.5, 1, 2, 5]
+      }
+    }
+  }
+};
+```
+
 ### Dataset Configuration
 
-The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling, and `showLine: false` to only draw the points. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have.
+The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling with Chart.js 3.6 and later, and `showLine: false` to only draw the points. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have.
 
 ```js
 const dataset = {
+  // What the values are: 'impedance', or 'reflection' for reflection coefficients
+  dataType: 'impedance',
+
   // Color of the legend box, and of the points without pointBackgroundColor
   backgroundColor: 'rgba(0, 0, 0, 0.1)',
 

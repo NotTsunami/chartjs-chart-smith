@@ -72,13 +72,27 @@ export interface SmithControllerDatasetOptions
   rAxisID: string;
   /** If false, the line is not drawn for this dataset. */
   showLine: boolean;
+  /**
+   * What the values are: normalized impedances (the default), or reflection
+   * coefficients, such as the S11 a network analyzer measures.
+   */
+  dataType: 'impedance' | 'reflection';
 }
 
 export interface SmithScaleGridOptions {
   /** If false, only the outer circle is drawn. */
   display: boolean;
+  /**
+   * The grid drawn: of constant resistance and reactance (the default), of constant
+   * conductance and susceptance, or both.
+   */
+  type: 'impedance' | 'admittance' | 'both';
   color: Scriptable<Color, ScriptableScaleContext>;
   lineWidth: Scriptable<number, ScriptableScaleContext>;
+  /** The color of the admittance grid. Defaults to `color`. */
+  admittanceColor: Scriptable<Color, ScriptableScaleContext>;
+  /** The width of the lines of the admittance grid. Defaults to `lineWidth`. */
+  admittanceLineWidth: Scriptable<number, ScriptableScaleContext>;
 }
 
 export interface SmithScaleTickOptions {
@@ -89,6 +103,10 @@ export interface SmithScaleTickOptions {
   font: Scriptable<Partial<FontSpec>, ScriptableScaleContext> | {[K in keyof FontSpec]?: Scriptable<FontSpec[K], ScriptableScaleContext>};
   /** Distance in pixels between the reactance labels and the outer circle. */
   padding: number;
+  /** The resistances (or conductances) of the grid circles, from 0. */
+  rValues: number[];
+  /** The reactances (or susceptances) of the grid arcs, each drawn on both sides of the real axis. */
+  xValues: number[];
   /** Converts the resistance (real) ticks to labels. */
   rCallback: SmithTickCallback;
   /** Converts the reactance (imaginary) ticks to labels. */

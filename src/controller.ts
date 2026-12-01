@@ -9,7 +9,8 @@ import type {SmithPoint} from './types';
 /**
  * Dataset controller for Smith charts.
  *
- * Each data point is a complex number, given as `{real, imag}` or `[real, imag]`.
+ * Each data point is a complex number, given as `{real, imag}` or `[real, imag]`: a
+ * normalized impedance, or a reflection coefficient with `dataType: 'reflection'`.
  * Points are drawn with a PointElement and joined with a LineElement, like a
  * line chart, at the positions computed by the single 'smith' scale.
  */
@@ -20,7 +21,8 @@ export default class SmithController extends DatasetController<'smith', Element,
     datasetElementType: 'line',
     dataElementType: 'point',
     indexAxis: 'r',
-    showLine: true
+    showLine: true,
+    dataType: 'impedance'
   };
 
   static overrides = {
@@ -33,7 +35,7 @@ export default class SmithController extends DatasetController<'smith', Element,
   };
 
   // The resolved dataset options, set by Chart.js (not in its typings).
-  declare options: {showLine: boolean; segment?: unknown};
+  declare options: {showLine: boolean; segment?: unknown; dataType: 'impedance' | 'reflection'};
 
   override parseObjectData(_meta: ChartMeta, data: unknown[], start: number, count: number): SmithPoint[] {
     const parsed = new Array<SmithPoint>(count);
@@ -98,12 +100,13 @@ export default class SmithController extends DatasetController<'smith', Element,
   override updateElements(points: Element[], start: number, count: number, mode: UpdateMode): void {
     const scale = this._cachedMeta.rScale as unknown as SmithScale;
     const reset = mode === 'reset';
+    const reflection = this.options.dataType === 'reflection';
 
     for (let i = start; i < start + count; i++) {
       const point = points[i];
       // Without parsing, getParsed returns the raw value, which can be a gap.
       const {real, imag} = this.getParsed(i) || {real: NaN, imag: NaN};
-      const position = scale.getPointPosition(real, imag);
+      const position = reflection ? scale.getReflectionPosition(real, imag) : scale.getPointPosition(real, imag);
       const x = reset ? scale.xCenter : position.x;
       const y = reset ? scale.yCenter : position.y;
       const options = this.resolveDataElementOptions(i, point.active ? 'active' : mode);

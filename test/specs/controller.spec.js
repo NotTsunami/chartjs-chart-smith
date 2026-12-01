@@ -49,6 +49,55 @@ describe('Smith Controller', () => {
     });
   });
 
+  it('should place reflection coefficients with dataType: reflection', () => {
+    const chart = smithChart({dataType: 'reflection', data: [[0, 0], [0.5, 0.5], [1, 0], [-0.3, -0.6]]});
+    const scale = chart.scales.r;
+    const points = chart.getDatasetMeta(0).data;
+
+    expect(chart.getDatasetMeta(0).controller.options.dataType).toBe('reflection');
+    [[0, 0], [0.5, 0.5], [1, 0], [-0.3, -0.6]].forEach(([real, imag], i) => {
+      const {x, y} = scale.getReflectionPosition(real, imag);
+      expect(points[i].x).toBeCloseTo(x, 5);
+      expect(points[i].y).toBeCloseTo(y, 5);
+      expect(points[i].skip).toBe(false);
+    });
+    // 0 is the center, and 1 the open circuit at the right end of the real axis.
+    expect(points[0].x).toBeCloseTo(scale.xCenter, 5);
+    expect(points[2].x).toBeCloseTo(scale.xCenter + scale.minDimension / 2, 5);
+  });
+
+  it('should place an impedance and its reflection coefficient at the same position', () => {
+    const chart = acquireChart({
+      type: 'smith',
+      data: {
+        datasets: [
+          {label: 'Impedance', data: [{real: 2, imag: -1}]},
+          {label: 'Reflection', dataType: 'reflection', data: [{real: 0.4, imag: -0.2}]}
+        ]
+      }
+    }, {canvas: {width: 400, height: 400}});
+    const impedance = chart.getDatasetMeta(0).data[0];
+    const reflection = chart.getDatasetMeta(1).data[0];
+
+    expect(chart.getDatasetMeta(0).controller.options.dataType).toBe('impedance');
+    expect(reflection.x).toBeCloseTo(impedance.x, 5);
+    expect(reflection.y).toBeCloseTo(impedance.y, 5);
+  });
+
+  it('should show the reflection coefficients as given', () => {
+    const chart = smithChart({dataType: 'reflection', data: [[0.2, 0.4], [0.1, -0.3]]});
+    const controller = chart.getDatasetMeta(0).controller;
+
+    expect(controller.getLabelAndValue(0)).toEqual({label: '', value: '0.2 + j0.4'});
+    expect(controller.getLabelAndValue(1)).toEqual({label: '', value: '0.1 - j0.3'});
+  });
+
+  it('should skip gaps in reflection coefficients', () => {
+    const points = smithChart({dataType: 'reflection', data: [[0.2, 0.4], null, [0.1, -0.3]]}).getDatasetMeta(0).data;
+
+    expect(points.map((point) => point.skip)).toEqual([false, true, false]);
+  });
+
   it('should parse [real, imag] arrays', () => {
     const chart = smithChart({data: [[1, 2], [0.5, -1]]});
     const scale = chart.scales.r;
