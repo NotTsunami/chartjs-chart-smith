@@ -1,6 +1,6 @@
 import {Chart} from 'chart.js';
 import {SmithScale} from '../../src/index.ts';
-import {acquireChart} from '../utils';
+import {acquireChart} from 'chartjs-test-utils';
 
 
 function smithChart(options = {}, canvas = {width: 400, height: 400}) {

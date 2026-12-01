@@ -1,6 +1,6 @@
 import {Chart} from 'chart.js';
 import {SmithController} from '../../src/index.ts';
-import {acquireChart, triggerMouseEvent} from '../utils';
+import {acquireChart, triggerMouseEvent} from 'chartjs-test-utils';
 
 
 const DATA = [
