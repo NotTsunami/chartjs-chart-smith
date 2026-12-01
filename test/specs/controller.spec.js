@@ -110,6 +110,23 @@ describe('Smith Controller', () => {
     expect(chart.getDatasetMeta(0).dataset.options.borderWidth).toBe(0);
   });
 
+  it('should style the segments of the line with the segment options', () => {
+    const contexts = [];
+    const chart = smithChart({
+      segment: {
+        borderColor: (ctx) => {
+          contexts.push(ctx);
+          return ctx.p0DataIndex === 0 ? 'rgb(1, 2, 3)' : undefined;
+        }
+      }
+    });
+    const segments = chart.getDatasetMeta(0).dataset.segments;
+
+    expect(segments[0].style.borderColor).toBe('rgb(1, 2, 3)');
+    expect(contexts[0].chart).toBe(chart);
+    expect(contexts[0].datasetIndex).toBe(0);
+  });
+
   it('should move the points when the chart is resized', () => {
     const chart = smithChart();
     const point = chart.getDatasetMeta(0).data[1];

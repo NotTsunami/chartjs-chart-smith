@@ -96,14 +96,14 @@ const chart = new Chart(ctx, {
 
 ### Dataset Configuration
 
-The datasets for smith charts support many of the same options as the line chart, and `showLine: false` to only draw the points.
+The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling, and `showLine: false` to only draw the points. Filling under the line (`fill`) is not supported.
 
 ```js
 const dataset = {
   // Bezier Curve tension. Set to 0 for straight lines
   tension: 0,
 
-  // Fill color for dataset
+  // Color of the legend box, and of the points without pointBackgroundColor
   backgroundColor: 'rgba(0, 0, 0, 0.1)',
 
   // Width of line
@@ -124,8 +124,8 @@ const dataset = {
   // Line join style
   borderJoinStyle: 'miter',
 
-  // Do we fill the line?
-  fill: true,
+  // Draw the line across null values rather than leaving a gap
+  spanGaps: false,
 
   // Point radius
   pointRadius: 3,

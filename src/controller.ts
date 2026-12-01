@@ -33,7 +33,7 @@ export default class SmithController extends DatasetController<'smith', Element,
   };
 
   // The resolved dataset options, set by Chart.js (not in its typings).
-  declare options: {showLine: boolean};
+  declare options: {showLine: boolean; segment?: unknown};
 
   override parseObjectData(_meta: ChartMeta, data: unknown[], start: number, count: number): SmithPoint[] {
     const parsed = new Array<SmithPoint>(count);
@@ -76,14 +76,19 @@ export default class SmithController extends DatasetController<'smith', Element,
     const meta = this._cachedMeta;
     const line = meta.dataset as Element;
     const points = meta.data || [];
+    // The chart and the dataset index give the segment options their context.
+    const lineElement = line as unknown as LineElement & {_chart: unknown; _datasetIndex: number};
 
-    (line as unknown as LineElement).points = points as unknown as PointElement[];
+    lineElement._chart = this.chart;
+    lineElement._datasetIndex = this.index;
+    lineElement.points = points as unknown as PointElement[];
 
     if (mode !== 'resize') {
       const options = this.resolveDatasetElementOptions(mode);
       if (!this.options.showLine) {
         options.borderWidth = 0;
       }
+      options.segment = this.options.segment;
       this.updateElement(line, undefined, {options}, mode);
     }
 
