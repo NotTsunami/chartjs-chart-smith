@@ -1,5 +1,3 @@
-/* eslint-disable import/no-nodejs-modules */
-
 import {readFileSync} from 'fs';
 import {dts} from 'rollup-plugin-dts';
 import terser from '@rollup/plugin-terser';

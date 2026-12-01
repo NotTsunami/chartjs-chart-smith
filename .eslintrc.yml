@@ -1,35 +1,58 @@
-extends: 
+# The code is formatted by the rules of eslint-config-chartjs.
+extends:
   - chartjs
-  - esnext
+  - plugin:markdown/recommended
+  - plugin:@typescript-eslint/recommended
+
+parser: "@typescript-eslint/parser"
 
 parserOptions:
-  ecmaVersion: 7
+  ecmaVersion: 2022
   sourceType: module
-  ecmaFeatures:
-    impliedStrict: true
-    modules: true
-    experimentalObjectRestSpread: true
 
 env:
+  es2022: true
   browser: true
-  es6: true
   node: true
 
-parser: babel-eslint
+plugins:
+  - "@typescript-eslint"
+  - html
+
+rules:
+  complexity: ["warn", 10]
+  max-statements: ["warn", 30]
+  no-var: "warn"
+  prefer-const: ["warn", {"destructuring": "all"}]
 
 overrides:
-  - files: ['**/*.ts']
-    parser: '@typescript-eslint/parser'
-    parserOptions:
-      warnOnUnsupportedTypeScriptVersion: false
-    settings:
-      import/resolver:
-        node:
-          extensions: ['.ts', '.js']
+  # tsc checks these in the TypeScript sources, and knows about types
+  # (noUnusedLocals, noUnusedParameters).
+  - files:
+      - "**/*.ts"
     rules:
-      # The classes override methods of Chart.js, which do not all need 'this'.
-      class-methods-use-this: 0
-      no-empty-function: 0
-      # tsc checks these, and knows about types (noUnusedLocals, noUnusedParameters).
-      no-undef: 0
-      no-unused-vars: 0
+      no-undef: "off"
+      no-unused-vars: "off"
+      "@typescript-eslint/no-unused-vars": "off"
+
+  # Fenced examples in the docs exist to show a signature, so they declare
+  # parameters they never use, and refer to variables of the surrounding text.
+  - files:
+      - "**/*.md/*.js"
+      - "**/*.md/*.ts"
+    rules:
+      no-undef: "off"
+      no-unused-vars: "off"
+      "@typescript-eslint/no-unused-vars": "off"
+
+  # The docs theme is Vue 3 SFCs, which need vue-eslint-parser wrapping the
+  # TypeScript parser.
+  - files:
+      - "docs/.vitepress/**/*.vue"
+    extends:
+      - "plugin:vue/vue3-recommended"
+    parser: "vue-eslint-parser"
+    parserOptions:
+      parser: "@typescript-eslint/parser"
+      ecmaVersion: 2022
+      sourceType: module

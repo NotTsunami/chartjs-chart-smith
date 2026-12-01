@@ -1,5 +1,3 @@
-// The resolver of ESLint 6 does not read the exports of package.json.
-// eslint-disable-next-line import/no-unresolved
 import {defineConfig} from 'vitest/config';
 import {playwright} from '@vitest/browser-playwright';
 

@@ -1,0 +1,3 @@
+# The type tests declare values only to check that they compile.
+rules:
+  '@typescript-eslint/no-unused-vars': 'off'

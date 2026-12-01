@@ -1,0 +1,6 @@
+# The sample loads Chart.js with a script tag.
+globals:
+  Chart: readonly
+
+rules:
+  no-new: "off"

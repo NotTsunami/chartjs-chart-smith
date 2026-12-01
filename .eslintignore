@@ -1,2 +1,7 @@
 **/*{.,-}min.js
+coverage/**/*
 dist/**/*
+# ESLint skips dot-folders: lint the docs theme, but not its cache and build.
+!docs/.vitepress/
+docs/.vitepress/cache/**/*
+docs/.vitepress/dist/**/*
