@@ -1,0 +1,86 @@
+name: Release
+
+# Runs when a release is published on GitHub, usually the draft that Release
+# Drafter keeps: the tag of the release, such as v1.2.3, is the version.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # Forks have neither the npm credentials nor the docs deploy key.
+    if: github.repository_owner == 'chartjs'
+    runs-on: ubuntu-latest
+    permissions:
+      # Uploads the assets of the release.
+      contents: write
+      # Publishes to npm through OIDC when a trusted publisher is set up.
+      id-token: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # npm trusted publishing needs npm >= 11.5.1; Node 24 ships it.
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+
+      - name: Set the version from the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]]; then
+            echo "::error::The tag $TAG is not a version, such as v1.2.3 or v1.2.3-beta.1."
+            exit 1
+          fi
+          npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox
+      # Built after the version is set, so the banners carry it.
+      - run: npm run build
+      - run: npm test
+      - run: npm pack
+
+      # A pre-release goes to the next dist-tag, so that it is not installed by default.
+      - name: Publish to npm
+        run: npm publish "chartjs-chart-smith-$VERSION.tgz" --tag "${{ github.event.release.prerelease && 'next' || 'latest' }}"
+        env:
+          # Used only without a trusted publisher on npm: npm tries OIDC first.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+
+      - name: Upload the assets of the release
+        run: >-
+          gh release upload "$TAG"
+          "chartjs-chart-smith-$VERSION.tgz"
+          dist/chartjs-chart-smith.umd.js
+          dist/chartjs-chart-smith.umd.min.js
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The docs follow the released package rather than master. Pre-releases keep
+  # the docs of the last release.
+  docs:
+    needs: publish
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run docs
+      - name: Release to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.GH_PAGES_DEPLOY }}
+          publish_dir: docs/.vitepress/dist
