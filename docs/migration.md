@@ -57,38 +57,38 @@ The scale is configured under `scales.r` rather than `scale`, `gridLines` is now
 ```js
 // 0.x
 const options = {
-	scale: {
-		gridLines: {
-			color: 'rgba(0, 0, 0, 0.1)'
-		},
-		ticks: {
-			fontColor: 'black',
-			fontFamily: 'Helvetica',
-			fontSize: 12,
-			fontStyle: 'normal'
-		}
-	}
+  scale: {
+    gridLines: {
+      color: 'rgba(0, 0, 0, 0.1)'
+    },
+    ticks: {
+      fontColor: 'black',
+      fontFamily: 'Helvetica',
+      fontSize: 12,
+      fontStyle: 'normal'
+    }
+  }
 };
 ```
 
 ```js
 // 1.x
 const options = {
-	scales: {
-		r: {
-			grid: {
-				color: 'rgba(0, 0, 0, 0.1)'
-			},
-			ticks: {
-				color: 'black',
-				font: {
-					family: 'Helvetica',
-					size: 12,
-					style: 'normal'
-				}
-			}
-		}
-	}
+  scales: {
+    r: {
+      grid: {
+        color: 'rgba(0, 0, 0, 0.1)'
+      },
+      ticks: {
+        color: 'black',
+        font: {
+          family: 'Helvetica',
+          size: 12,
+          style: 'normal'
+        }
+      }
+    }
+  }
 };
 ```
 
@@ -107,20 +107,20 @@ To show them as before, set the label callback of the arcs, and the one of the t
 
 ```js
 const options = {
-	scales: {
-		r: {
-			ticks: {
-				xCallback: (tick) => tick + 'i'
-			}
-		}
-	},
-	plugins: {
-		tooltip: {
-			callbacks: {
-				label: (context) => `${context.dataset.label}: ${context.parsed.real} + ${context.parsed.imag}i`
-			}
-		}
-	}
+  scales: {
+    r: {
+      ticks: {
+        xCallback: (tick) => tick + 'i'
+      }
+    }
+  },
+  plugins: {
+    tooltip: {
+      callbacks: {
+        label: (context) => `${context.dataset.label}: ${context.parsed.real} + ${context.parsed.imag}i`
+      }
+    }
+  }
 };
 ```
 
@@ -130,13 +130,13 @@ The values can now also be given as `[real, imag]` arrays, besides `{real, imag}
 
 ```js
 const data = {
-	datasets: [{
-		label: 'Objects',
-		data: [{real: 1, imag: 2}, {real: 1, imag: -1}]
-	}, {
-		label: 'Arrays',
-		data: [[0.5, -1], null, [2, 0]]
-	}]
+  datasets: [{
+    label: 'Objects',
+    data: [{real: 1, imag: 2}, {real: 1, imag: -1}]
+  }, {
+    label: 'Arrays',
+    data: [[0.5, -1], null, [2, 0]]
+  }]
 };
 ```
 

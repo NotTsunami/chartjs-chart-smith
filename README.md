@@ -28,25 +28,25 @@ import {SmithController, SmithScale} from 'chartjs-chart-smith';
 Chart.register(SmithController, SmithScale, LineElement, PointElement, Tooltip, Legend);
 
 const chart = new Chart(document.getElementById('chart'), {
-	type: 'smith',
-	data: {
-		datasets: [{
-			label: 'Impedance',
-			data: [
-				{real: 1, imag: 2},
-				{real: 1, imag: 1},
-				{real: 0.5, imag: -1}
-			]
-		}]
-	},
-	options: {
-		scales: {
-			r: {
-				grid: {color: 'rgba(0, 0, 0, 0.1)'},
-				ticks: {font: {size: 10}}
-			}
-		}
-	}
+  type: 'smith',
+  data: {
+    datasets: [{
+      label: 'Impedance',
+      data: [
+        {real: 1, imag: 2},
+        {real: 1, imag: 1},
+        {real: 0.5, imag: -1}
+      ]
+    }]
+  },
+  options: {
+    scales: {
+      r: {
+        grid: {color: 'rgba(0, 0, 0, 0.1)'},
+        ticks: {font: {size: 10}}
+      }
+    }
+  }
 });
 ```
 
@@ -69,15 +69,15 @@ Before, with 0.x:
 
 ```js
 const options = {
-	scale: {
-		gridLines: {
-			color: 'rgba(0, 0, 0, 0.1)'
-		},
-		ticks: {
-			fontColor: 'black',
-			fontSize: 12
-		}
-	}
+  scale: {
+    gridLines: {
+      color: 'rgba(0, 0, 0, 0.1)'
+    },
+    ticks: {
+      fontColor: 'black',
+      fontSize: 12
+    }
+  }
 };
 ```
 
@@ -85,19 +85,19 @@ After:
 
 ```js
 const options = {
-	scales: {
-		r: {
-			grid: {
-				color: 'rgba(0, 0, 0, 0.1)'
-			},
-			ticks: {
-				color: 'black',
-				font: {
-					size: 12
-				}
-			}
-		}
-	}
+  scales: {
+    r: {
+      grid: {
+        color: 'rgba(0, 0, 0, 0.1)'
+      },
+      ticks: {
+        color: 'black',
+        font: {
+          size: 12
+        }
+      }
+    }
+  }
 };
 ```
 
@@ -105,20 +105,20 @@ The reactances are now shown in the notation of electrical engineering: the arcs
 
 ```js
 const options = {
-	scales: {
-		r: {
-			ticks: {
-				xCallback: (tick) => tick + 'i'
-			}
-		}
-	},
-	plugins: {
-		tooltip: {
-			callbacks: {
-				label: (context) => `${context.dataset.label}: ${context.parsed.real} + ${context.parsed.imag}i`
-			}
-		}
-	}
+  scales: {
+    r: {
+      ticks: {
+        xCallback: (tick) => tick + 'i'
+      }
+    }
+  },
+  plugins: {
+    tooltip: {
+      callbacks: {
+        label: (context) => `${context.dataset.label}: ${context.parsed.real} + ${context.parsed.imag}i`
+      }
+    }
+  }
 };
 ```
 

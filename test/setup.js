@@ -10,5 +10,5 @@ window.devicePixelRatio = 1;
 
 // The colors plugin of Chart.js 4 would override the default colors.
 if (Chart.defaults.plugins.colors) {
-	Chart.defaults.plugins.colors.enabled = false;
+  Chart.defaults.plugins.colors.enabled = false;
 }
