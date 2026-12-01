@@ -2,6 +2,7 @@
 import minimal from './samples/minimal.js';
 import basic from './samples/basic.js';
 import reflection from './samples/reflection.js';
+import grid from './samples/grid.js';
 import scale from './samples/scale.js';
 import admittance from './samples/admittance.js';
 </script>
@@ -32,9 +33,17 @@ The S11 of an antenna, given as reflection coefficients as a network analyzer me
 
 <<< ./samples/reflection.js
 
+## Grid Circles
+
+The circles and arcs of the grid are the values of [`ticks.rValues` and `ticks.xValues`](./#grid). This impedance, of a series RLC circuit of 25 Ω from 50 to 150 MHz, is drawn on fewer of them than the default, as many charts are, and follows the circle of resistance 0.5.
+
+<SmithChart :config="grid" />
+
+<<< ./samples/grid.js
+
 ## Scale Styling
 
-Loads measured at a single frequency, drawn as points without a line. The scale draws [fewer grid circles](./#grid), styles its grid and labels, and its label callbacks show the values in ohms for a 50 Ω line rather than normalized.
+Loads measured at a single frequency, drawn as points without a line. The scale draws [fewer grid circles](#grid-circles), styles its grid and labels, and its label callbacks show the values in ohms for a 50 Ω line rather than normalized.
 
 <SmithChart :config="scale" />
 
