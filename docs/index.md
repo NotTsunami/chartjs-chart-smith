@@ -96,13 +96,10 @@ const chart = new Chart(ctx, {
 
 ### Dataset Configuration
 
-The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling, and `showLine: false` to only draw the points. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have. For curves between the points, use `tension`.
+The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling, and `showLine: false` to only draw the points. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have.
 
 ```js
 const dataset = {
-  // Bezier Curve tension. Set to 0 for straight lines
-  tension: 0,
-
   // Color of the legend box, and of the points without pointBackgroundColor
   backgroundColor: 'rgba(0, 0, 0, 0.1)',
 

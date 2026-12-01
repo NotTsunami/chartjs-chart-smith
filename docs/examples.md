@@ -4,9 +4,9 @@ import basic from './samples/basic.js';
 
 # Examples
 
-## General
+## Frequency Sweep
 
-Points given as `{real, imag}` values, joined by a line.
+The impedance of a series RLC circuit, a simple model of an antenna, from 50 to 150 MHz. As the frequency rises, the reactance goes from capacitive to inductive along a circle of constant resistance, and crosses the real axis at the resonance, 100 MHz. The tooltip shows the frequency of the nearest value.
 
 <SmithChart :config="basic" />
 
