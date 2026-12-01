@@ -7,12 +7,19 @@ const chart = new Chart(document.createElement('canvas'), {
   type: 'smith',
   data: {
     datasets: [{
-      label: 'Impedance',
-      data: [{real: 1, imag: 1}, [0.5, -1]],
+      label: 'Objects',
+      data: [{real: 1, imag: 1}, null, {real: 0.5, imag: -1}],
       pointRadius: 3,
       pointStyle: 'cross',
       borderColor: 'red',
       showLine: false
+    }, {
+      label: 'Arrays',
+      data: [[1, 1], null, [0.5, -1]],
+      spanGaps: true,
+      segment: {
+        borderColor: (ctx) => (ctx.p0DataIndex === 0 ? 'blue' : undefined)
+      }
     }]
   },
   options: {

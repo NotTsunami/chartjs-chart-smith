@@ -49,8 +49,8 @@ export interface SmithScaleArc {
   cc: boolean;
 }
 
-/** A value of a smith chart dataset: `{real, imag}` or `[real, imag]`. */
-export type SmithDataPoint = SmithPoint | [real: number, imag: number];
+/** A value of a smith chart dataset: `{real, imag}`, `[real, imag]`, or null for a gap in the line. */
+export type SmithDataPoint = SmithPoint | [real: number, imag: number] | null;
 
 /** Converts a tick of the smith scale to its label. */
 export type SmithTickCallback = (this: SmithScale, tick: number, index: number, ticks: number[]) => string;
