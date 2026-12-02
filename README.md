@@ -19,7 +19,7 @@ npm install chart.js chartjs-chart-smith
 
 ## Example
 
-Register the smith chart controller and scale, then create a chart with the `'smith'` type. Each value is a normalized impedance, given as `{real, imag}` or `[real, imag]`, in one form for all the values of a dataset. With `dataType: 'reflection'`, the values of a dataset are reflection coefficients instead, such as the S11 a network analyzer measures.
+Register the smith chart controller and scale, then create a chart with the `'smith'` type. Each value is a normalized impedance, given as `{real, imag}` or `[real, imag]`. With `dataType: 'reflection'`, the values of a dataset are reflection coefficients instead, such as the S11 a network analyzer measures.
 
 ```js
 import {Chart, LineElement, PointElement, Tooltip, Legend} from 'chart.js';

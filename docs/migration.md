@@ -103,6 +103,8 @@ The reactances are shown in the notation of electrical engineering, where Smith 
 | Reactance arcs      | `0.5i`, `-0.5i`     | `j0.5`, `-j0.5`     |
 | Tooltip values      | `1 + 2i`, `1 + -1i` | `1 + j2`, `1 - j1`  |
 
+The tooltip also shows the parts of a value with 4 significant digits, in the locale of the chart, rather than with all the digits of the number: `0.3 - j0.3333`.
+
 To show them as before, set the label callback of the arcs, and the one of the tooltip, which Chart.js 3 moved from `tooltips` to `plugins.tooltip`:
 
 ```js
@@ -126,7 +128,7 @@ const options = {
 
 ## Data
 
-The values can now also be given as `[real, imag]` arrays, besides `{real, imag}` objects. As in other Chart.js charts, the values of a dataset use one form: Chart.js reads a dataset by the form of its first value.
+The values can now also be given as `[real, imag]` arrays, besides `{real, imag}` objects.
 
 ```js
 const data = {

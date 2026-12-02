@@ -24,9 +24,9 @@ In a page without a bundler, include `chartjs-chart-smith.umd.min.js` after Char
 
 ### Data Representation
 
-The smith chart can graph multiple datasets at once. The data for each dataset is in the form of complex numbers, given as `{real, imag}` objects or `[real, imag]` arrays. As in other Chart.js charts, the values of a dataset use one form: Chart.js reads a dataset by the form of its first value.
+The smith chart can graph multiple datasets at once. The data for each dataset is in the form of complex numbers, given as `{real, imag}` objects or `[real, imag]` arrays. A `null` value leaves a gap in the line.
 
-The values are normalized impedances, z = Z / Z0, where Z0 is the impedance of the line, such as 50 Ω: `{real: 1, imag: 0}` is the center of the chart.
+The values are normalized impedances, z = Z / Z0, where Z0 is the impedance of the line, such as 50 Ω: `{real: 1, imag: 0}` is the center of the chart. The tooltip shows them as `1 + j2`, with 4 significant digits in the [locale](https://www.chartjs.org/docs/latest/configuration/locale.html) of the chart: its `label` callback changes that.
 
 ```js
 const smithChartData = {

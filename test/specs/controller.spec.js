@@ -135,6 +135,117 @@ describe('Smith Controller', () => {
     expect(points.map((point) => point.skip)).toEqual([false, true]);
   });
 
+  it('should draw a dataset that starts with a gap', () => {
+    [
+      {data: [null, {real: 1, imag: 1}, {real: 1, imag: -1}]},
+      {data: [null, [1, 1], [1, -1]]},
+      {data: [undefined, [1, 1], [1, -1]]}
+    ].forEach((dataset) => {
+      const chart = smithChart(dataset);
+      const points = chart.getDatasetMeta(0).data;
+      const {x, y} = chart.scales.r.getPointPosition(1, -1);
+
+      expect(points.map((point) => point.skip)).toEqual([true, false, false]);
+      expect(points[2].x).toBeCloseTo(x, 5);
+      expect(points[2].y).toBeCloseTo(y, 5);
+    });
+  });
+
+  it('should parse each value by its own form', () => {
+    const chart = smithChart({data: [{real: 1, imag: 2}, [1, 1], null, {real: 1, imag: -1}, [0.5, 0]]});
+    const meta = chart.getDatasetMeta(0);
+
+    expect(meta.data.map((point) => point.skip)).toEqual([false, false, true, false, false]);
+    expect(meta.controller.getParsed(1)).toEqual({real: 1, imag: 1});
+    expect(meta.controller.getParsed(4)).toEqual({real: 0.5, imag: 0});
+  });
+
+  it('should read numeric strings as numbers', () => {
+    const chart = smithChart({data: [{real: '1', imag: '2'}, ['0.5', '-1']]});
+    const scale = chart.scales.r;
+    const meta = chart.getDatasetMeta(0);
+
+    expect(meta.controller.getParsed(0)).toEqual({real: 1, imag: 2});
+    expect(meta.controller.getParsed(1)).toEqual({real: 0.5, imag: -1});
+    expect(meta.data[0].x).toBeCloseTo(scale.getPointPosition(1, 2).x, 5);
+    expect(meta.data[0].y).toBeCloseTo(scale.getPointPosition(1, 2).y, 5);
+    expect(meta.controller.getLabelAndValue(1)).toEqual({label: '', value: '0.5 - j1'});
+  });
+
+  it('should skip values with a missing part', () => {
+    const points = smithChart({data: [{real: 1}, {real: null, imag: 1}, [1], {real: '', imag: 1}, {real: 1, imag: 1}]}).getDatasetMeta(0).data;
+
+    expect(points.map((point) => point.skip)).toEqual([true, true, true, true, false]);
+  });
+
+  it('should place [real, imag] arrays when parsing is disabled', () => {
+    const chart = smithChart({data: [[1, 2], null, [0.5, -1]]}, {parsing: false});
+    const scale = chart.scales.r;
+    const meta = chart.getDatasetMeta(0);
+
+    expect(meta.data.map((point) => point.skip)).toEqual([false, true, false]);
+    expect(meta.data[2].x).toBeCloseTo(scale.getPointPosition(0.5, -1).x, 5);
+    expect(meta.data[2].y).toBeCloseTo(scale.getPointPosition(0.5, -1).y, 5);
+    expect(meta.controller.getLabelAndValue(2)).toEqual({label: '', value: '0.5 - j1'});
+  });
+
+  it('should skip values that have no place on the chart', () => {
+    const impedances = smithChart({data: [{real: Infinity, imag: 0}, {real: -1, imag: 0}, {real: 1, imag: 1}]}).getDatasetMeta(0).data;
+    const reflections = smithChart({dataType: 'reflection', data: [[Infinity, 0], [0, -Infinity], [0.5, 0]]}).getDatasetMeta(0).data;
+
+    // An infinite impedance is the open circuit, and -1 has an infinite reflection coefficient.
+    expect(impedances.map((point) => point.skip)).toEqual([false, true, false]);
+    expect(reflections.map((point) => point.skip)).toEqual([true, true, false]);
+  });
+
+  it('should draw the line through every point', () => {
+    // A sweep along the circle of resistance 0.9, with many points per pixel where it
+    // runs vertically: Chart.js would draw them as vertical lines, one per pixel column.
+    const data = Array.from({length: 401}, (_, i) => ({real: 0.9, imag: -1 + i * 0.005}));
+
+    [{}, {segment: {borderColor: (ctx) => (ctx.p0DataIndex < 200 ? 'red' : undefined)}}].forEach((dataset) => {
+      const chart = smithChart({data, pointRadius: 0, ...dataset});
+      const meta = chart.getDatasetMeta(0);
+      const vertices = [];
+      const record = (x, y) => vertices.push({x, y});
+      // The line is drawn on the canvas, or in a path when it has a single style.
+      [chart.ctx, Path2D.prototype].forEach((target) => {
+        vi.spyOn(target, 'moveTo').mockImplementation(record);
+        vi.spyOn(target, 'lineTo').mockImplementation(record);
+      });
+      meta.dataset.draw(chart.ctx, chart.chartArea, 0, data.length);
+      vi.restoreAllMocks();
+
+      const columns = new Set(meta.data.map((point) => Math.trunc(point.x)));
+      expect(columns.size).toBeLessThan(data.length / 2);
+      // Each style of the line starts again from the point where the previous one ends.
+      const expected = meta.data.flatMap((point, i) => (dataset.segment && i === 200 ? [point, point] : [point])).map(({x, y}) => ({x, y}));
+      expect(vertices).toEqual(expected);
+    });
+  });
+
+  it('should curve the line with tension, without the Filler plugin', () => {
+    // The plugin computes the control points of the curves of the lines it fills: a chart
+    // that only registers what it uses, as the guide shows, does not have it.
+    const filler = Chart.registry.plugins.get('filler');
+    Chart.unregister(filler);
+
+    try {
+      const chart = smithChart({tension: 0.4});
+      const points = chart.getDatasetMeta(0).data;
+      const bezierCurveTo = vi.spyOn(Path2D.prototype, 'bezierCurveTo');
+
+      chart.draw();
+
+      expect(bezierCurveTo).toHaveBeenCalledTimes(points.length - 1);
+      expect(bezierCurveTo.mock.calls.flat().every((value) => Number.isFinite(value))).toBe(true);
+      expect(Number.isFinite(points[1].cp1x)).toBe(true);
+      expect(Number.isFinite(points[1].cp2y)).toBe(true);
+    } finally {
+      Chart.register(filler);
+    }
+  });
+
   it('should resolve the point and line options', () => {
     const chart = smithChart({
       borderColor: 'rgb(1, 2, 3)',
@@ -193,6 +304,17 @@ describe('Smith Controller', () => {
 
     expect(controller.getLabelAndValue(0)).toEqual({label: '', value: '1 + j2'});
     expect(controller.getLabelAndValue(2)).toEqual({label: '', value: '1 - j1'});
+  });
+
+  it('should format the parts of the value in the locale of the chart', () => {
+    const data = [{real: 0.1 + 0.2, imag: -1 / 3}, {real: 1234.5678, imag: 0.000123456}];
+    const controller = smithChart({data}, {locale: 'en-US'}).getDatasetMeta(0).controller;
+    const german = smithChart({data}, {locale: 'de-DE'}).getDatasetMeta(0).controller;
+
+    // 4 significant digits, without the noise of floating point computations.
+    expect(controller.getLabelAndValue(0)).toEqual({label: '', value: '0.3 - j0.3333'});
+    expect(controller.getLabelAndValue(1)).toEqual({label: '', value: '1,235 + j0.0001235'});
+    expect(german.getLabelAndValue(0)).toEqual({label: '', value: '0,3 - j0,3333'});
   });
 
   it('should show the value in the tooltip', async() => {
