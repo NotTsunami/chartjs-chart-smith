@@ -46,7 +46,8 @@ export default {
           admittanceColor: 'rgba(54, 162, 235, 0.35)'
         },
         ticks: {
-          rValues: [0, 0.2, 0.5, 1, 2, 5],
+          // With 0.4, the circle of conductance the shunt inductor follows.
+          rValues: [0, 0.2, 0.4, 1, 2, 5],
           xValues: [0.2, 0.5, 1, 2, 5]
         }
       }

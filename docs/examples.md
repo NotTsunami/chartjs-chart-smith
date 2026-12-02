@@ -51,7 +51,7 @@ Loads measured at a single frequency, drawn as points without a line. The scale 
 
 ## Admittance Grid
 
-An L network matching a load of 100 + j50 Ω to a 50 Ω line, on [both grids](./#grid). A shunt inductor moves the load along a circle of constant conductance, read on the admittance grid in blue, to the circle of resistance 1. A series capacitor then moves it along that circle, read on the impedance grid in red, to the center.
+An L network matching a load of 100 + j50 Ω to a 50 Ω line, on [both grids](./#grid). A shunt inductor moves the load along the circle of conductance 0.4, on the admittance grid in blue, to the circle of resistance 1. A series capacitor then moves it along that circle, read on the impedance grid in red, to the center.
 
 <SmithChart :config="admittance" />
 

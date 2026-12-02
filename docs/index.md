@@ -48,7 +48,7 @@ const smithChartData = {
 
 #### Reflection Coefficients
 
-Network analyzers and Touchstone files (`.s1p`, `.s2p`) give reflection coefficients Γ, such as S11, rather than impedances. With `dataType: 'reflection'`, the values of a dataset are reflection coefficients, drawn where they are on the chart: 0 at its center, and 1, the open circuit, at the right end of the real axis. The tooltip shows them as given. Datasets of both types can share a chart.
+Network analyzers and Touchstone files (`.s1p`, `.s2p`) give reflection coefficients Γ, such as S11, rather than impedances. With `dataType: 'reflection'`, the values of a dataset are reflection coefficients, drawn where they are on the chart: 0 at its center, and 1, the open circuit, at the right end of the real axis. The tooltip shows them as reflection coefficients, not as impedances. Datasets of both types can share a chart.
 
 ```js
 const s11Data = {
@@ -57,6 +57,16 @@ const s11Data = {
     dataType: 'reflection',
     data: [[0.2, 0.4], [0.1, -0.3], [-0.2, -0.5]]
   }]
+};
+```
+
+The values are the real and imaginary parts of Γ, the `RI` format of a Touchstone file. Many files hold a magnitude and an angle in degrees instead (`MA`, the default format) or decibels and an angle (`DB`), which are converted first:
+
+```js
+// MA: a magnitude and an angle in degrees. For DB, the magnitude is 10 ** (dB / 20).
+const fromPolar = (magnitude, degrees) => {
+  const angle = degrees * Math.PI / 180;
+  return [magnitude * Math.cos(angle), magnitude * Math.sin(angle)];
 };
 ```
 
@@ -111,11 +121,13 @@ const chart = new Chart(ctx, {
           // The reactances of the grid arcs, each drawn on both sides of the real axis
           xValues: [0.2, 0.4, 0.6, 0.8, 1, 2, 3, 4, 5, 10, 20, 50],
 
-          // Function used to convert the resistance (real) ticks to strings. Default: 0.5
-          rCallback: function(tick, index, ticks) {},
+          // Function used to convert the resistance (real) ticks to strings: 0.5.
+          // Called with (tick, index, ticks). This is the default
+          rCallback: (tick) => tick.toString(),
 
-          // Function used to convert the reactance (imaginary) ticks to strings. Default: j0.5, -j0.5
-          xCallback: function(tick, index, ticks) {}
+          // Function used to convert the reactance (imaginary) ticks to strings: j0.5, -j0.5.
+          // Called with (tick, index, ticks). This is the default
+          xCallback: (tick) => (tick < 0 ? '-j' : 'j') + Math.abs(tick)
         }
       }
     }
@@ -148,7 +160,7 @@ const options = {
 
 ### Dataset Configuration
 
-The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling with Chart.js 3.6 and later, and `showLine: false` to only draw the points. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have.
+The datasets for smith charts support many of the same options as the line chart, including [`segment`](https://www.chartjs.org/docs/latest/charts/line.html#segment) styling with Chart.js 3.1 and later (3.5 for the `p0DataIndex` and `p1DataIndex` of its context), and `showLine: false` to only draw the points. The line goes straight from each value to the next: for curves between the values of a sparse dataset, use `tension`. Filling under the line (`fill`) and monotone cubic interpolation (`cubicInterpolationMode: 'monotone'`) are not supported: both follow the values along an axis, which the points of a smith chart do not have.
 
 ```js
 const dataset = {
