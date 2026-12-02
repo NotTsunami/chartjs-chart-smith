@@ -25,6 +25,12 @@ interface ResolvedTicks {
 const R_VALUES = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
 const X_VALUES = [0.2, 0.4, 0.6, 0.8, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0];
 
+// Under this, a direction is along an axis: its labels do not reach the sides of the area.
+const EPSILON = 1e-9;
+
+// The values of a grid option: none when it is not a list, such as null.
+const listOf = (values: unknown): number[] => (Array.isArray(values) ? values : []);
+
 // The distinct values of a list, in increasing order.
 const sortedValues = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
 
@@ -94,8 +100,8 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     const {rValues, xValues} = this.options.ticks as unknown as ResolvedTicks;
 
     // Resistances from 0, and reactances drawn on both sides of the real axis.
-    this.rTicks = sortedValues(Array.from(rValues).filter((r) => isFinite(r) && r >= 0));
-    const xs = sortedValues(Array.from(xValues).filter((x) => isFinite(x) && x !== 0).map(Math.abs));
+    this.rTicks = sortedValues(listOf(rValues).filter((r) => isFinite(r) && r >= 0));
+    const xs = sortedValues(listOf(xValues).filter((x) => isFinite(x) && x !== 0).map(Math.abs));
     this.xTicks = [...xs.map((x) => -x).reverse(), 0, ...xs];
 
     // The core scale handles no ticks: they are drawn by this scale.
@@ -118,53 +124,16 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     this.xCenter = (this.left + this.right) / 2;
     this.yCenter = (this.top + this.bottom) / 2;
 
-    if (tickOpts.display) {
-      const font = toFont(tickOpts.font);
-      const fontSize = font.size;
-      this.ctx.font = font.string;
-
-      const xLabelLengths = this.xLabels.map((label) => this.ctx.measureText(label).width);
-
-      // Figure out where these labels will go and, assuming they are drawn there, how far they
-      // go outside of the chart area. That is the padding needed on each side.
-      this.minDimension = Math.min(this.right - this.left, this.bottom - this.top);
-
-      this.xTicks.forEach((xTick, index) => {
-        if (xTick !== 0) {
-          const halfDimension = this.minDimension / 2;
-          const impedanceStart = this.getPointPosition(0, xTick);
-          const labelStart = admittanceLabels ? turn(impedanceStart, this.xCenter, this.yCenter) : impedanceStart;
-          const cosPhi = (labelStart.x - this.xCenter) / halfDimension;
-          const sinPhi = (labelStart.y - this.yCenter) / halfDimension;
-          const labelWidth = xLabelLengths[index] + tickOpts.padding;
-          const pts = [{
-            x: labelStart.x + (cosPhi * labelWidth) + (sinPhi * fontSize),
-            y: labelStart.y + (sinPhi * labelWidth) - (cosPhi * fontSize)
-          }, {
-            x: labelStart.x + (cosPhi * labelWidth) - (sinPhi * fontSize),
-            y: labelStart.y + (sinPhi * labelWidth) + (cosPhi * fontSize)
-          }];
-
-          pts.forEach((pt) => {
-            this.paddingLeft = Math.max(this.paddingLeft, this.left - pt.x);
-            this.paddingTop = Math.max(this.paddingTop, this.top - pt.y);
-            this.paddingRight = Math.max(this.paddingRight, pt.x - this.right);
-            this.paddingBottom = Math.max(this.paddingBottom, pt.y - this.bottom);
-          });
-        }
-      });
-    }
-
-    this.minDimension = Math.min(this.right - this.left - this.paddingLeft - this.paddingRight, this.bottom - this.top - this.paddingBottom - this.paddingTop);
+    this.minDimension = 2 * this.fitRadius(tickOpts);
 
     // Store data about the arcs that we will draw
     this.arcs = [];
     this.rLabelPoints = [];
     this.xLabelPoints = [];
 
-    // How do we draw the circles? From http://care.iitd.ac.in/People/Faculty/bspanwar/crl713/smith_chart_basics.pdf
-    // we have that constant resistance circles obey the following
-    // Center { r / (1 + r), 0}, Radius = 1 / (1 + r)
+    // On the unit circle of the reflection coefficient, the circle of constant resistance r
+    // has its center at (r / (1 + r), 0) and a radius of 1 / (1 + r), and the circle of
+    // constant reactance x its center at (1, 1 / x) and a radius of 1 / |x|.
     //
     // The center point and radius will need to be scaled based on the size of the canvas
     this.rTicks.forEach((r) => {
@@ -241,12 +210,78 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     }
   }
 
+  /**
+   * The radius of the chart: the largest one for which the chart and its labels, placed
+   * as draw() does, stay in the area of the scale, around its center.
+   */
+  private fitRadius(tickOpts: ResolvedTicks): number {
+    const halfWidth = (this.right - this.left) / 2;
+    const halfHeight = (this.bottom - this.top) / 2;
+    let radius = Math.min(halfWidth, halfHeight);
+
+    if (tickOpts.display) {
+      const {ctx} = this;
+      const font = toFont(tickOpts.font);
+      // Half the height of a line of text, on each side of its middle.
+      const across = font.lineHeight / 2;
+
+      ctx.save();
+      ctx.font = font.string;
+      ctx.textAlign = 'left';
+
+      // The label of a reactance arc starts where the arc meets the outer circle, in the
+      // direction (cos, sin) from the center, and is written outwards along it. Its far
+      // corners are at (radius + length) * (cos, sin) ± across * (-sin, cos): they are in
+      // the area when
+      //   (radius + length) * |cos| + across * |sin| <= halfWidth
+      //   (radius + length) * |sin| + across * |cos| <= halfHeight
+      // which bounds the radius. The labels of the admittance grid are at half a turn:
+      // the same bounds.
+      this.xTicks.forEach((x, index) => {
+        if (x !== 0) {
+          // The reflection coefficient of the reactance jx: (x² - 1 + 2jx) / (x² + 1).
+          const cos = Math.abs(((x * x) - 1) / ((x * x) + 1));
+          const sin = Math.abs((2 * x) / ((x * x) + 1));
+          // To the far end of the ink of the text, which can overhang its width, as in
+          // italics, at its end on the right of the chart and its start on the left.
+          const text = ctx.measureText(this.xLabels[index]);
+          const length = tickOpts.padding + Math.max(text.width, text.actualBoundingBoxRight || 0, text.width + (text.actualBoundingBoxLeft || 0));
+
+          if (cos > EPSILON) {
+            radius = Math.min(radius, ((halfWidth - (across * sin)) / cos) - length);
+          }
+          if (sin > EPSILON) {
+            radius = Math.min(radius, ((halfHeight - (across * cos)) / sin) - length);
+          }
+        }
+      });
+
+      // The label of a resistance circle is centered where the circle meets the real
+      // axis, at (r - 1) / (r + 1) of the radius, and written upwards: half a line of
+      // text on each side of that point. Only the 0 of the outer circle can reach the
+      // side of the area.
+      this.rTicks.forEach((r) => {
+        const position = Math.abs((r - 1) / (r + 1));
+
+        if (position > EPSILON) {
+          radius = Math.min(radius, (halfWidth - across) / position);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    // No chart rather than a negative radius, when the area is too small for the labels.
+    return Math.max(radius, 0);
+  }
+
   override draw(): void {
     const {ctx, options} = this;
     const grid = options.grid as unknown as ResolvedGrid;
     const tickOpts = options.ticks as unknown as ResolvedTicks;
 
-    if (!options.display) {
+    // Nothing when hidden, or when the area is too small for a chart.
+    if (!options.display || !(this.minDimension > 0)) {
       return;
     }
 
@@ -255,40 +290,7 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     ctx.lineWidth = grid.lineWidth;
 
     if (grid.display) {
-      // The admittance grid under the impedance grid, each in its own style.
-      const grids = [];
-      if (grid.type !== 'impedance') {
-        grids.push({
-          arcs: this.admittanceArcs,
-          color: grid.admittanceColor ?? grid.color,
-          lineWidth: grid.admittanceLineWidth ?? grid.lineWidth
-        });
-      }
-      if (grid.type !== 'admittance') {
-        grids.push({arcs: this.arcs, color: grid.color, lineWidth: grid.lineWidth});
-      }
-
-      grids.forEach(({arcs, color, lineWidth}) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lineWidth;
-        arcs.forEach((arc) => {
-          ctx.beginPath();
-          ctx.arc(arc.x, arc.y, arc.r, arc.s, arc.e, arc.cc);
-          ctx.stroke();
-        });
-      });
-
-      // The real axis, where the reactances and the susceptances are 0, in the style of the
-      // grid on top.
-      ctx.beginPath();
-      ctx.moveTo(this.xCenter - (this.minDimension / 2), this.yCenter);
-      ctx.lineTo(this.xCenter + (this.minDimension / 2), this.yCenter);
-      ctx.stroke();
-
-      // The outer circle, when it is not one of the grid circles.
-      if (!this.rTicks.includes(0)) {
-        this.drawOuterCircle();
-      }
+      this.drawGridLines(grid);
     } else {
       this.drawOuterCircle();
     }
@@ -334,6 +336,47 @@ export default class SmithScale extends Scale<SmithScaleOptions> {
     }
 
     ctx.restore();
+  }
+
+  private drawGridLines(grid: ResolvedGrid): void {
+    const {ctx} = this;
+    // The admittance grid under the impedance grid, each in its own style.
+    const grids = [];
+    if (grid.type !== 'impedance') {
+      // The outer circle is the same in both grids: with both, it is drawn once, by
+      // the impedance grid on top. The resistances are sorted, so it is their first.
+      const shared = grid.type === 'both' && this.rTicks[0] === 0;
+      grids.push({
+        arcs: shared ? this.admittanceArcs.slice(1) : this.admittanceArcs,
+        color: grid.admittanceColor ?? grid.color,
+        lineWidth: grid.admittanceLineWidth ?? grid.lineWidth
+      });
+    }
+    if (grid.type !== 'admittance') {
+      grids.push({arcs: this.arcs, color: grid.color, lineWidth: grid.lineWidth});
+    }
+
+    grids.forEach(({arcs, color, lineWidth}) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      arcs.forEach((arc) => {
+        ctx.beginPath();
+        ctx.arc(arc.x, arc.y, arc.r, arc.s, arc.e, arc.cc);
+        ctx.stroke();
+      });
+    });
+
+    // The real axis, where the reactances and the susceptances are 0, in the style of the
+    // grid on top.
+    ctx.beginPath();
+    ctx.moveTo(this.xCenter - (this.minDimension / 2), this.yCenter);
+    ctx.lineTo(this.xCenter + (this.minDimension / 2), this.yCenter);
+    ctx.stroke();
+
+    // The outer circle, when it is not one of the grid circles.
+    if (!this.rTicks.includes(0)) {
+      this.drawOuterCircle();
+    }
   }
 
   private drawOuterCircle(): void {

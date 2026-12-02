@@ -150,6 +150,8 @@ Points are now placed at the reflection coefficient of their impedance, Γ = (z 
 
 An infinite resistance, the open circuit, is now drawn at the right end of the real axis rather than hidden.
 
+The chart is now sized for its labels to stay in the canvas, where 0.x could cut the ones of a side by a few pixels: it can be a few pixels smaller than before.
+
 ## Defaults
 
 The defaults of the smith chart follow the layout of Chart.js 3. To change them for all the smith charts:

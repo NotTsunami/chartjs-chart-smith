@@ -33,6 +33,32 @@ function recordDraw(chart) {
   return {strokes, arcs};
 }
 
+// Draws the scale and records the box, on the canvas, of the ink of each label.
+function recordLabels(chart) {
+  const ctx = chart.ctx;
+  const labels = [];
+  vi.spyOn(ctx, 'fillText').mockImplementation(function(text, x, y) {
+    const matrix = this.getTransform();
+    const metrics = this.measureText(text);
+    const xs = [x - metrics.actualBoundingBoxLeft, x + metrics.actualBoundingBoxRight];
+    const ys = [y - metrics.actualBoundingBoxAscent, y + metrics.actualBoundingBoxDescent];
+    const corners = xs.flatMap((px) => ys.map((py) => ({
+      x: matrix.a * px + matrix.c * py + matrix.e,
+      y: matrix.b * px + matrix.d * py + matrix.f
+    })));
+    labels.push({
+      text,
+      left: Math.min(...corners.map((corner) => corner.x)),
+      right: Math.max(...corners.map((corner) => corner.x)),
+      top: Math.min(...corners.map((corner) => corner.y)),
+      bottom: Math.max(...corners.map((corner) => corner.y))
+    });
+  });
+  chart.scales.r.draw(chart.chartArea);
+  vi.restoreAllMocks();
+  return labels;
+}
+
 // The point at half a turn around the center of the scale.
 const turned = (scale, point) => ({x: 2 * scale.xCenter - point.x, y: 2 * scale.yCenter - point.y});
 
@@ -268,11 +294,98 @@ describe('Smith Scale', () => {
     const {strokes, arcs} = recordDraw(chart);
     const count = scale.arcs.length;
 
-    expect(arcs).toEqual([...scale.admittanceArcs, ...scale.arcs]);
+    // The outer circle, which the grids share, is drawn once, by the impedance grid.
+    expect(arcs).toEqual([...scale.admittanceArcs.slice(1), ...scale.arcs]);
     // the admittance arcs, the impedance arcs, and the real axis in the style of the impedance grid
-    expect(strokes.length).toBe(2 * count + 1);
-    expect(strokes.slice(0, count).every(({color, lineWidth}) => color === '#008000' && lineWidth === 2)).toBe(true);
-    expect(strokes.slice(count).every(({color, lineWidth}) => color === '#ff0000' && lineWidth === 1)).toBe(true);
+    expect(strokes.length).toBe(2 * count);
+    expect(strokes.slice(0, count - 1).every(({color, lineWidth}) => color === '#008000' && lineWidth === 2)).toBe(true);
+    expect(strokes.slice(count - 1).every(({color, lineWidth}) => color === '#ff0000' && lineWidth === 1)).toBe(true);
+  });
+
+  it('should draw all the arcs of both grids without the outer circle', () => {
+    const chart = smithChart({scales: {r: {grid: {type: 'both'}, ticks: {rValues: [1, 2]}}}});
+    const scale = chart.scales.r;
+    const {arcs} = recordDraw(chart);
+    const outer = {x: scale.xCenter, y: scale.yCenter, r: scale.minDimension / 2, s: 0, e: 2 * Math.PI, cc: false};
+
+    // No circle is shared: both grids in full, and the outer circle on its own.
+    expect(arcs).toEqual([...scale.admittanceArcs, ...scale.arcs, outer]);
+  });
+
+  it('should keep the labels in the area of the scale', () => {
+    const ohms = (tick) => (tick < 0 ? '-j' : 'j') + Math.abs(tick * 50) + ' ohm';
+
+    [
+      {},
+      {plugins: {legend: {display: false}}},
+      {plugins: {legend: {position: 'right'}}},
+      {scales: {r: {grid: {type: 'admittance'}}}},
+      {scales: {r: {ticks: {font: {size: 20, style: 'italic'}, padding: 12}}}},
+      {scales: {r: {ticks: {rValues: [0, 0.2, 0.5, 1, 2, 5], xValues: [0.2, 0.5, 1, 2, 5]}}}},
+      // Long labels on one side of the chart only, and no reactance labels at all.
+      {plugins: {legend: {display: false}}, scales: {r: {ticks: {xCallback: ohms}}}},
+      {plugins: {legend: {display: false}}, scales: {r: {grid: {type: 'admittance'}, ticks: {xCallback: ohms}}}},
+      {plugins: {legend: {display: false}}, scales: {r: {ticks: {xValues: []}}}}
+    ].forEach((options) => {
+      [{width: 400, height: 400}, {width: 600, height: 300}, {width: 250, height: 500}].forEach((canvas) => {
+        const chart = smithChart(options, canvas);
+        const {left, top, right, bottom} = chart.chartArea;
+        const scale = chart.scales.r;
+        const labels = recordLabels(chart);
+
+        expect(scale.minDimension).toBeGreaterThan(0);
+        expect(labels.length).toBe(scale.rLabels.length + scale.xLabels.length - 1);
+        labels.forEach((label) => {
+          expect(label.left, label.text).toBeGreaterThanOrEqual(left);
+          expect(label.top, label.text).toBeGreaterThanOrEqual(top);
+          expect(label.right, label.text).toBeLessThanOrEqual(right);
+          expect(label.bottom, label.text).toBeLessThanOrEqual(bottom);
+        });
+      });
+    });
+  });
+
+  it('should fill the area of the scale when the labels allow it', () => {
+    const chart = smithChart({plugins: {legend: {display: false}}});
+    const {left, top, right, bottom} = chart.chartArea;
+    const scale = chart.scales.r;
+    const labels = recordLabels(chart);
+    // The room left between the labels and the sides of the area: one label reaches a side.
+    const room = Math.min(...labels.map((label) => Math.min(label.left - left, label.top - top, right - label.right, bottom - label.bottom)));
+
+    expect(room).toBeLessThan(2);
+    // Without labels, the chart is as large as the area.
+    expect(smithChart({plugins: {legend: {display: false}}, scales: {r: {ticks: {display: false}}}}).scales.r.minDimension).toBe(400);
+    expect(scale.minDimension).toBeLessThan(400);
+  });
+
+  it('should draw nothing, rather than throw, when the area is too small', () => {
+    [100, 60, 40, 20, 4].forEach((size) => {
+      const chart = smithChart({}, {width: size, height: size});
+      const scale = chart.scales.r;
+
+      expect(scale.minDimension).toBeGreaterThanOrEqual(0);
+      expect(() => chart.draw()).not.toThrow();
+    });
+
+    const chart = smithChart({plugins: {legend: {display: false}}}, {width: 30, height: 30});
+    const arc = vi.spyOn(chart.ctx, 'arc');
+    const fillText = vi.spyOn(chart.ctx, 'fillText');
+
+    chart.scales.r.draw(chart.chartArea);
+
+    expect(chart.scales.r.minDimension).toBe(0);
+    expect(arc).not.toHaveBeenCalled();
+    expect(fillText).not.toHaveBeenCalled();
+  });
+
+  it('should draw no grid values when they are not a list', () => {
+    const chart = smithChart({scales: {r: {ticks: {rValues: null, xValues: null}}}});
+    const scale = chart.scales.r;
+
+    expect(scale.rTicks).toEqual([]);
+    expect(scale.xTicks).toEqual([0]);
+    expect(() => chart.draw()).not.toThrow();
   });
 
   it('should label the admittance grid when it is the only one', () => {
